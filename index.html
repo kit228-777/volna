@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Волна — Музыка для тебя</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f0f1a; }
+    #root { width: 100%; height: 100%; }
+    * { scrollbar-width: thin; scrollbar-color: #4a4a6a #1a1a2e; }
+    body { background: #0f0f1a; color: white; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; overflow: hidden; }
+    .glass { background: rgba(255,255,255,0.05); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.08); }
+    .glass-strong { background: rgba(255,255,255,0.08); backdrop-filter: blur(30px); border: 1px solid rgba(255,255,255,0.12); }
+    .gradient-text { background: linear-gradient(135deg,#8b5cf6,#ec4899,#06b6d4); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .wave-animation { background: linear-gradient(90deg,#8b5cf6,#ec4899,#06b6d4,#8b5cf6); background-size: 200% 100%; animation: wave 3s ease-in-out infinite; }
+    @keyframes wave { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+    .progress-bar { -webkit-appearance:none; appearance:none; width:100%; height:4px; border-radius:2px; background:rgba(255,255,255,0.1); outline:none; cursor:pointer; transition:height .2s; }
+    .progress-bar:hover { height:6px; }
+    .progress-bar::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:14px; height:14px; border-radius:50%; background:#8b5cf6; cursor:pointer; box-shadow:0 0 10px rgba(139,92,246,.5); }
+    .progress-bar::-moz-range-thumb { width:14px; height:14px; border-radius:50%; background:#8b5cf6; cursor:pointer; border:none; box-shadow:0 0 10px rgba(139,92,246,.5); }
+    .volume-slider { -webkit-appearance:none; appearance:none; width:100px; height:4px; border-radius:2px; background:rgba(255,255,255,0.1); outline:none; cursor:pointer; }
+    .volume-slider::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:12px; height:12px; border-radius:50%; background:white; cursor:pointer; }
+    .volume-slider::-moz-range-thumb { width:12px; height:12px; border-radius:50%; background:white; cursor:pointer; border:none; }
+    .track-card:hover .play-overlay { opacity: 1; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script type="text/babel">
+const { useState, useRef, useEffect, useMemo } = React;
+
+// ---------- ДЕМО-АУДИО (на случай, если у трека нет своего файла) ----------
+const DEMO_AUDIO = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+
+// ---------- ИКОНКИ ----------
+const IconMusic = () => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 text-white"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>);
+const IconHome = () => (<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>);
+const IconWaves = () => (<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>);
+const IconSearch = () => (<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>);
+const IconLibrary = () => (<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>);
+const IconRadio = () => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>);
+const IconPlay = () => (<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="ml-0.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>);
+const IconPause = () => (<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>);
+const IconHeart = ({ size = 16 }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>);
+const IconSkipBack = () => (<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg>);
+const IconSkipForward = () => (<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>);
+const IconShuffle = () => (<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg>);
+const IconRepeat = () => (<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>);
+const IconVolume = () => (<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>);
+
+// ---------- УТИЛИТЫ ----------
+function formatTime(sec) {
+  if (!sec || isNaN(sec)) return '0:00';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60).toString().padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+// ---------- SIDEBAR ----------
+function Sidebar({ artists, selectedArtist, setSelectedArtist }) {
+  return (
+    <aside className="w-64 h-full glass-strong flex flex-col p-4 hidden md:flex">
+      <div className="flex items-center gap-2 mb-8">
+        <div className="w-10 h-10 rounded-xl wave-animation flex items-center justify-center"><IconMusic /></div>
+        <h1 className="text-xl font-bold gradient-text">Волна</h1>
+      </div>
+      <nav className="flex flex-col gap-1">
+        <button className="flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-left bg-purple-500/20 text-purple-300">
+          <IconHome /><span className="font-medium text-sm">Главная</span>
+        </button>
+        <button className="flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-left text-gray-400 hover:text-white hover:bg-white/5">
+          <IconWaves /><span className="font-medium text-sm">Моя волна</span>
+        </button>
+        <button className="flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-left text-gray-400 hover:text-white hover:bg-white/5">
+          <IconSearch /><span className="font-medium text-sm">Поиск</span>
+        </button>
+        <button className="flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-left text-gray-400 hover:text-white hover:bg-white/5">
+          <IconLibrary /><span className="font-medium text-sm">Библиотека</span>
+        </button>
+      </nav>
+
+      <div className="mt-8 flex-1 overflow-y-auto">
+        <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Исполнители</h3>
+        <div className="flex flex-col gap-1">
+          <button
+            onClick={() => setSelectedArtist('all')}
+            className={`flex items-center gap-3 px-3 py-2 rounded-xl transition-all text-left ${selectedArtist === 'all' ? 'bg-purple-500/20 text-purple-300' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
+          >
+            <span className="text-lg">🎵</span><span className="text-sm flex-1 truncate">Все исполнители</span>
+          </button>
+          {artists.map(a => (
+            <button
+              key={a}
+              onClick={() => setSelectedArtist(a)}
+              className={`flex items-center gap-3 px-3 py-2 rounded-xl transition-all text-left ${selectedArtist === a ? 'bg-purple-500/20 text-purple-300' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
+            >
+              <span className="text-lg">🎤</span>
+              <span className="text-sm flex-1 truncate">{a}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <button className="mt-4 p-4 rounded-2xl wave-animation text-white font-semibold flex items-center gap-3 hover:scale-[1.02] transition-transform">
+        <IconRadio />
+        <div className="text-left">
+          <div className="text-sm font-bold">Моя волна</div>
+          <div className="text-xs opacity-80">Персональные рекомендации</div>
+        </div>
+      </button>
+    </aside>
+  );
+}
+
+// ---------- MOBILE NAV ----------
+function MobileNav() {
+  return (
+    <div className="md:hidden fixed bottom-16 left-0 right-0 z-30 glass-strong border-t border-white/5">
+      <div className="flex items-center justify-around py-2">
+        <button className="flex flex-col items-center gap-1 px-3 py-1 rounded-lg text-purple-400">
+          <IconHome /><span className="text-[10px]">Главная</span>
+        </button>
+        <button className="flex flex-col items-center gap-1 px-3 py-1 rounded-lg text-gray-500">
+          <IconWaves /><span className="text-[10px]">Волна</span>
+        </button>
+        <button className="flex flex-col items-center gap-1 px-3 py-1 rounded-lg text-gray-500">
+          <IconSearch /><span className="text-[10px]">Поиск</span>
+        </button>
+        <button className="flex flex-col items-center gap-1 px-3 py-1 rounded-lg text-gray-500">
+          <IconLibrary /><span className="text-[10px]">Моё</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- TRACK CARD ----------
+function TrackCard({ track, isActive, isPlaying, onPlay }) {
+  return (
+    <div
+      onClick={() => onPlay(track)}
+      className={`track-card glass rounded-xl p-4 flex items-center gap-4 cursor-pointer transition-all hover:bg-white/5 ${isActive ? 'ring-1 ring-purple-500/30 bg-purple-500/5' : ''}`}
+    >
+      <div className="relative w-12 h-12 rounded-lg glass flex items-center justify-center text-2xl flex-shrink-0">
+        {track.emoji || '🎵'}
+        <div className="play-overlay absolute inset-0 bg-black/50 rounded-lg flex items-center justify-center opacity-0 transition-opacity">
+          {isActive && isPlaying ? <span className="text-white"><IconPause /></span> : <span className="text-white ml-0.5"><IconPlay /></span>}
+        </div>
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className={`font-medium truncate text-sm ${isActive ? 'text-purple-300' : 'text-white'}`}>{track.title}</p>
+        <p className="text-xs text-gray-400 truncate">{track.artist}{track.genre ? ` • ${track.genre}` : ''}</p>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-gray-500 hidden sm:block">{track.duration || '—'}</span>
+        <button className="p-2 rounded-full transition-colors text-gray-500 hover:text-white" onClick={(e) => e.stopPropagation()}>
+          <IconHeart />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- PLAYER BAR ----------
+function PlayerBar({ track, isPlaying, onToggle, onPrev, onNext, progress, duration, onSeek, volume, onVolumeChange }) {
+  return (
+    <div className="fixed bottom-0 left-0 right-0 z-40 glass-strong border-t border-white/5">
+      <div className="h-1 bg-white/10 cursor-pointer group hover:h-1.5 transition-all" onClick={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const ratio = (e.clientX - rect.left) / rect.width;
+        onSeek(ratio);
+      }}>
+        <div className="h-full bg-gradient-to-r from-purple-500 to-pink-500 relative" style={{ width: `${progress}%` }}>
+          <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white opacity-0 group-hover:opacity-100 transition-opacity"></div>
+        </div>
+      </div>
+      <div className="flex items-center justify-between px-4 py-3">
+        <div className="flex items-center gap-3 flex-1 min-w-0">
+          <div className="w-12 h-12 rounded-xl glass flex items-center justify-center text-2xl flex-shrink-0">{track?.emoji || '🎵'}</div>
+          <div className="min-w-0">
+            <p className="font-semibold truncate text-sm">{track?.title || 'Выберите трек'}</p>
+            <p className="text-xs text-gray-400 truncate">{track?.artist || '—'}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 sm:gap-4">
+          <button className="hidden sm:block p-2 rounded-full transition-colors text-gray-400 hover:text-white"><IconShuffle /></button>
+          <button onClick={onPrev} className="p-2 text-gray-300 hover:text-white transition-colors"><IconSkipBack /></button>
+          <button onClick={onToggle} className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-dark">
+            {isPlaying ? <IconPause /> : <IconPlay />}
+          </button>
+          <button onClick={onNext} className="p-2 text-gray-300 hover:text-white transition-colors"><IconSkipForward /></button>
+          <button className="hidden sm:block p-2 rounded-full transition-colors text-gray-400 hover:text-white"><IconRepeat /></button>
+        </div>
+        <div className="flex items-center gap-2 flex-1 justify-end">
+          <div className="hidden sm:flex items-center gap-2">
+            <span className="text-xs text-gray-400">{formatTime(progress / 100 * duration)}</span>
+            <span className="text-xs text-gray-500">/</span>
+            <span className="text-xs text-gray-400">{formatTime(duration)}</span>
+          </div>
+          <div className="hidden sm:flex items-center gap-2">
+            <button className="text-gray-400 hover:text-white transition-colors"><IconVolume /></button>
+            <input type="range" min="0" max="1" step="0.01" className="volume-slider" value={volume} onChange={e => onVolumeChange(parseFloat(e.target.value))} />
+          </div>
+          <button className="p-2 rounded-full transition-colors text-gray-400 hover:text-white"><IconHeart size={18} /></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- APP ----------
+function App() {
+  const [tracks, setTracks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [selectedArtist, setSelectedArtist] = useState('all');
+  const [selectedGenre, setSelectedGenre] = useState('Все');
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(0.7);
+
+  const audioRef = useRef(null);
+
+  // загрузка списка треков из music/tracks.json
+  useEffect(() => {
+    fetch('./music/tracks.json')
+      .then(res => {
+        if (!res.ok) throw new Error('tracks.json не найден (HTTP ' + res.status + ')');
+        return res.json();
+      })
+      .then(data => {
+        const withUrls = data.map(t => ({
+          ...t,
+          audioUrl: t.file ? `./music/${t.file}` : DEMO_AUDIO
+        }));
+        setTracks(withUrls);
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error('Не удалось загрузить tracks.json:', err);
+        setLoadError(err.message);
+        setLoading(false);
+      });
+  }, []);
+
+  const artists = useMemo(() => {
+    const set = new Set();
+    tracks.forEach(t => t.artist && set.add(t.artist));
+    return Array.from(set).sort();
+  }, [tracks]);
+
+  const genres = useMemo(() => {
+    const set = new Set(['Все']);
+    tracks.forEach(t => t.genre && set.add(t.genre));
+    return Array.from(set);
+  }, [tracks]);
+
+  const filteredTracks = useMemo(() => {
+    return tracks.filter(t => {
+      const byArtist = selectedArtist === 'all' || t.artist === selectedArtist;
+      const byGenre = selectedGenre === 'Все' || t.genre === selectedGenre;
+      return byArtist && byGenre;
+    });
+  }, [tracks, selectedArtist, selectedGenre]);
+
+  const currentTrack = tracks[currentIndex];
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = volume;
+  }, [volume]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onTime = () => {
+      if (audio.duration) setProgress((audio.currentTime / audio.duration) * 100);
+    };
+    const onLoaded = () => setDuration(audio.duration || 0);
+    const onEnded = () => { next(); };
+    audio.addEventListener('timeupdate', onTime);
+    audio.addEventListener('loadedmetadata', onLoaded);
+    audio.addEventListener('ended', onEnded);
+    return () => {
+      audio.removeEventListener('timeupdate', onTime);
+      audio.removeEventListener('loadedmetadata', onLoaded);
+      audio.removeEventListener('ended', onEnded);
+    };
+  }, [currentIndex, tracks]);
+
+  const playTrack = (track) => {
+    const idx = tracks.findIndex(t => t.id === track.id);
+    if (idx === -1) return;
+    if (idx === currentIndex && isPlaying) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+      return;
+    }
+    setCurrentIndex(idx);
+    setIsPlaying(true);
+    setTimeout(() => {
+      audioRef.current.src = track.audioUrl;
+      audioRef.current.play().catch(err => {
+        console.warn('Не удалось воспроизвести:', track.audioUrl, err);
+        setIsPlaying(false);
+      });
+    }, 0);
+  };
+
+  const toggle = () => {
+    if (!currentTrack) return;
+    if (isPlaying) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    } else {
+      if (!audioRef.current.src) audioRef.current.src = currentTrack.audioUrl;
+      audioRef.current.play().catch(() => setIsPlaying(false));
+      setIsPlaying(true);
+    }
+  };
+
+  const next = () => {
+    if (!tracks.length) return;
+    const idx = (currentIndex + 1) % tracks.length;
+    setCurrentIndex(idx);
+    setIsPlaying(true);
+    setTimeout(() => {
+      audioRef.current.src = tracks[idx].audioUrl;
+      audioRef.current.play().catch(() => setIsPlaying(false));
+    }, 0);
+  };
+
+  const prev = () => {
+    if (!tracks.length) return;
+    const idx = (currentIndex - 1 + tracks.length) % tracks.length;
+    setCurrentIndex(idx);
+    setIsPlaying(true);
+    setTimeout(() => {
+      audioRef.current.src = tracks[idx].audioUrl;
+      audioRef.current.play().catch(() => setIsPlaying(false));
+    }, 0);
+  };
+
+  const seek = (ratio) => {
+    const audio = audioRef.current;
+    if (!audio.duration) return;
+    audio.currentTime = ratio * audio.duration;
+    setProgress(ratio * 100);
+  };
+
+  return (
+    <div className="h-screen w-screen flex flex-col bg-[#0f0f1a] overflow-hidden">
+      <div className="fixed inset-0 pointer-events-none">
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-600/10 rounded-full blur-3xl"></div>
+        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-pink-600/10 rounded-full blur-3xl"></div>
+        <div className="absolute top-1/2 left-1/2 w-72 h-72 bg-cyan-600/5 rounded-full blur-3xl"></div>
+      </div>
+
+      <div className="flex-1 flex overflow-hidden relative z-10">
+        <Sidebar artists={artists} selectedArtist={selectedArtist} setSelectedArtist={setSelectedArtist} />
+
+        <main className="flex-1 overflow-y-auto pb-32">
+          <div className="md:hidden sticky top-0 z-20 glass-strong p-4">
+            <h1 className="text-xl font-bold gradient-text">Волна</h1>
+          </div>
+
+          <div className="p-6">
+            <div className="mb-8">
+              <div className="relative overflow-hidden rounded-3xl p-8 bg-gradient-to-br from-purple-900/50 to-pink-900/50 border border-purple-500/20">
+                <div className="relative z-10">
+                  <h2 className="text-3xl font-bold mb-2">Добро пожаловать!</h2>
+                  <p className="text-gray-300 mb-4">Твоя музыка — из папки music, легально и локально</p>
+                  <button className="px-6 py-3 rounded-full wave-animation text-white font-semibold flex items-center gap-2">
+                    <IconWaves /> Включить Мою волну
+                  </button>
+                </div>
+                <div className="absolute right-8 top-1/2 -translate-y-1/2 text-8xl opacity-30">🎵</div>
+              </div>
+            </div>
+
+            {loading && (
+              <div className="text-center py-16 text-gray-400">Загрузка списка треков…</div>
+            )}
+
+            {loadError && (
+              <div className="glass rounded-2xl p-6 mb-6 border border-red-500/20">
+                <p className="font-semibold text-red-400 mb-2">Не удалось загрузить music/tracks.json</p>
+                <p className="text-sm text-gray-400 mb-2">{loadError}</p>
+                <p className="text-sm text-gray-400">
+                  Проверь, что файл лежит по пути <code className="bg-white/10 px-1 rounded">music/tracks.json</code> и что ты открыл страницу через локальный сервер (http://localhost:8000), а не двойным кликом.
+                </p>
+              </div>
+            )}
+
+            {!loading && !loadError && (
+              <>
+                <div className="mb-8">
+                  <h3 className="text-xl font-bold mb-4">Исполнители</h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                    {artists.slice(0, 12).map(a => (
+                      <button
+                        key={a}
+                        onClick={() => setSelectedArtist(a)}
+                        className={`glass rounded-2xl p-4 text-center transition-colors ${selectedArtist === a ? 'ring-1 ring-purple-500/50 bg-purple-500/10' : 'hover:bg-white/10'}`}
+                      >
+                        <div className="text-2xl mb-1">🎤</div>
+                        <div className="text-xs text-gray-300 truncate">{a}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mb-6">
+                  <h3 className="text-xl font-bold mb-4">Жанры</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {genres.map(g => (
+                      <button
+                        key={g}
+                        onClick={() => setSelectedGenre(g)}
+                        className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${selectedGenre === g ? 'bg-purple-500 text-white' : 'glass text-gray-300 hover:bg-white/10'}`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-xl font-bold mb-4">Все треки ({filteredTracks.length})</h3>
+                  <div className="grid gap-3">
+                    {filteredTracks.map(track => {
+                      const idx = tracks.findIndex(t => t.id === track.id);
+                      return (
+                        <TrackCard
+                          key={track.id}
+                          track={track}
+                          isActive={idx === currentIndex}
+                          isPlaying={isPlaying}
+                          onPlay={playTrack}
+                        />
+                      );
+                    })}
+                    {filteredTracks.length === 0 && (
+                      <div className="text-gray-500 text-center py-8">Нет треков по выбранным фильтрам</div>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </main>
+      </div>
+
+      <PlayerBar
+        track={currentTrack}
+        isPlaying={isPlaying}
+        onToggle={toggle}
+        onPrev={prev}
+        onNext={next}
+        progress={progress}
+        duration={duration || 0}
+        onSeek={seek}
+        volume={volume}
+        onVolumeChange={setVolume}
+      />
+
+      <MobileNav />
+
+      <audio ref={audioRef} preload="auto" />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
